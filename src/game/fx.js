@@ -44,8 +44,13 @@ export class FX {
     this.decals = [];
     const dg = new THREE.PlaneGeometry(1, 1); dg.rotateX(-Math.PI / 2);
     const dm = new THREE.MeshStandardMaterial({ color: 0x2a0202, alphaMap: bt, transparent: true, depthWrite: false, roughness: 0.25, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    for (let i = 0; i < 64; i++) { const m = new THREE.Mesh(dg, dm); m.visible = false; m.renderOrder = 1; scene.add(m); this.decals.push(m); }
-    this.decalIdx = 0;
+    // all decals share one geometry and material: one instanced draw call for the whole pool
+    this.decalMax = 96;
+    this.decalMesh = new THREE.InstancedMesh(dg, dm, this.decalMax);
+    this.decalMesh.count = 0; this.decalMesh.renderOrder = 1; this.decalMesh.frustumCulled = false;
+    this.decalMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(this.decalMesh);
+    this.decalIdx = 0; this._dm = new THREE.Matrix4(); this._dq = new THREE.Quaternion(); this._ds = new THREE.Vector3(); this._dp = new THREE.Vector3(); this._dy = new THREE.Vector3(0, 1, 0);
     // shock rings
     this.rings = [];
     const rg = new THREE.RingGeometry(0.85, 1, 64, 1); rg.rotateX(-Math.PI / 2);
@@ -64,7 +69,7 @@ export class FX {
     this.gibs = [];
     for (const t of this.telegraphs) this.game.scene.remove(t.group);
     this.telegraphs = [];
-    for (const d of this.decals) d.visible = false;
+    this.decalMesh.count = 0; this.decalIdx = 0;
     for (const r of this.rings) { r.life = 0; r.mesh.visible = false; }
     for (const t of this.tracers) { t.life = 0; t.mesh.visible = false; }
   }
@@ -104,8 +109,11 @@ export class FX {
     if (amount > 0.6 && floorY > -100 && Math.random() < 0.6) this.bloodDecal(p.x + rand(-0.6, 0.6), floorY, p.z + rand(-0.6, 0.6), rand(0.8, 1.8) * Math.min(2, amount));
   }
   bloodDecal(x, y, z, size) {
-    const d = this.decals[this.decalIdx]; this.decalIdx = (this.decalIdx + 1) % this.decals.length;
-    d.position.set(x, y + 0.03 + this.decalIdx * 0.0004, z); d.rotation.y = rand(0, TAU); d.scale.setScalar(size); d.visible = true;
+    const i = this.decalIdx; this.decalIdx = (i + 1) % this.decalMax;
+    this._dp.set(x, y + 0.03 + i * 0.0003, z); this._dq.setFromAxisAngle(this._dy, rand(0, TAU)); this._ds.set(size, 1, size);
+    this.decalMesh.setMatrixAt(i, this._dm.compose(this._dp, this._dq, this._ds));
+    this.decalMesh.count = Math.max(this.decalMesh.count, i + 1);
+    this.decalMesh.instanceMatrix.needsUpdate = true;
   }
   fire(p, intensity = 1, spread = 0.2) {
     this.glow.emit({ x: p.x + rand(-spread, spread), y: p.y, z: p.z + rand(-spread, spread), vx: rand(-0.3, 0.3), vy: rand(1.2, 2.6) * intensity, vz: rand(-0.3, 0.3), life: rand(0.35, 0.8), size: rand(0.35, 0.6) * intensity, size1: 0.05, color: [1, 0.55, 0.15], color1: [0.6, 0.06, 0.0], alpha: 0.9, alpha1: 0, drag: 0.6 });
@@ -176,7 +184,7 @@ export class FX {
   addGib(mesh, vel, opts = {}) {
     if (!mesh.parent) this.game.scene.add(mesh);
     this.gibs.push({ mesh, vel, ang: new THREE.Vector3(rand(-8, 8), rand(-8, 8), rand(-8, 8)), life: opts.life || 6, max: opts.life || 6, bleed: opts.bleed !== false, rest: false, baseScale: mesh.scale.clone(), radius: opts.radius || 0.15 });
-    if (this.gibs.length > 140) { const g = this.gibs.shift(); g.mesh.parent && g.mesh.parent.remove(g.mesh); }
+    while (this.gibs.length > (this.maxGibs || 140)) { const g = this.gibs.shift(); g.mesh.parent && g.mesh.parent.remove(g.mesh); }
   }
   // ---------------- telegraphs ----------------
   telegraph(o) {

@@ -79,7 +79,7 @@ export class Menus {
           <button data-act="controls">CONTROLS</button>
           <button data-act="credits">CREDITS</button>
         </nav>
-        <div class="foot">${done ? 'THE GATE HAS FALLEN · ' : ''}CLICK TO BEGIN · HEADPHONES RECOMMENDED</div>
+        <div class="foot">${done ? 'THE GATE HAS FALLEN · ' : ''}CLICK TO BEGIN · HEADPHONES RECOMMENDED${this.game.gfxDetected ? `<br>GRAPHICS SET TO ${({ potato: 'POTATO', verylow: 'VERY LOW', low: 'LOW', medium: 'MEDIUM', high: 'HIGH', ultra: 'ULTRA' })[this.game.gfxDetected.preset]} FOR THIS DEVICE — CHANGE IN SETTINGS` : ''}</div>
       </div>`, 'main');
   }
   showDifficulty() {
@@ -132,8 +132,9 @@ export class Menus {
         <p class="preset-info">${preset === 'custom' ? 'CUSTOM — you have changed individual options below.' : GFX_PRESET_INFO[preset] || ''}</p>
         <div class="cols"><div>
           ${slider('renderScale', 'Render Resolution', 0.3, Math.max(1, dpr), 0.05)}
+          ${toggle('dynamicRes', 'Dynamic Resolution', 'Lowers resolution automatically to keep the frame rate up')}
           ${choice('shadows', 'Shadows', [['off', 'OFF'], ['low', 'LOW'], ['high', 'HIGH'], ['ultra', 'ULTRA']])}
-          ${choice('lights', 'Dynamic Lights', [[2, '2'], [4, '4'], [6, '6'], [8, '8'], [10, '10'], [14, '14']], 'Changing this briefly recompiles shaders')}
+          ${choice('lights', 'Dynamic Lights', [[2, '2'], [4, '4'], [6, '6'], [8, '8'], [12, '12']], 'Changing this briefly recompiles shaders')}
           ${choice('particles', 'Particles', [['low', 'LOW'], ['medium', 'MEDIUM'], ['high', 'HIGH']])}
           ${choice('materials', 'Material Detail', [['low', 'LOW'], ['high', 'HIGH']], 'Low removes surface relief and reflections')}
           ${choice('aniso', 'Texture Filtering', [[1, 'OFF'], [2, '2×'], [4, '4×'], [8, '8×'], [16, '16×']])}

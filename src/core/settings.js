@@ -5,10 +5,10 @@ export const GFX_KEYS = ['renderScale', 'shadows', 'lights', 'particles', 'post'
 export const GFX_PRESETS = {
   potato:  { renderScale: 0.4,  shadows: 'off',   lights: 2,  particles: 'low',    post: false, bloom: false, aa: 'off',  aniso: 1,  materials: 'low',  filmFx: false },
   verylow: { renderScale: 0.55, shadows: 'off',   lights: 4,  particles: 'low',    post: true,  bloom: false, aa: 'off',  aniso: 1,  materials: 'low',  filmFx: false },
-  low:     { renderScale: 0.7,  shadows: 'off',   lights: 6,  particles: 'medium', post: true,  bloom: true,  aa: 'off',  aniso: 2,  materials: 'high', filmFx: true },
-  medium:  { renderScale: 1.0,  shadows: 'low',   lights: 8,  particles: 'high',   post: true,  bloom: true,  aa: 'fxaa', aniso: 4,  materials: 'high', filmFx: true },
-  high:    { renderScale: 1.5,  shadows: 'high',  lights: 10, particles: 'high',   post: true,  bloom: true,  aa: 'fxaa', aniso: 8,  materials: 'high', filmFx: true },
-  ultra:   { renderScale: 2.0,  shadows: 'ultra', lights: 14, particles: 'high',   post: true,  bloom: true,  aa: 'fxaa', aniso: 16, materials: 'high', filmFx: true },
+  low:     { renderScale: 0.7,  shadows: 'off',   lights: 4,  particles: 'medium', post: true,  bloom: true,  aa: 'off',  aniso: 2,  materials: 'high', filmFx: true },
+  medium:  { renderScale: 1.0,  shadows: 'low',   lights: 6,  particles: 'high',   post: true,  bloom: true,  aa: 'fxaa', aniso: 4,  materials: 'high', filmFx: true },
+  high:    { renderScale: 1.5,  shadows: 'high',  lights: 8, particles: 'high',   post: true,  bloom: true,  aa: 'fxaa', aniso: 8,  materials: 'high', filmFx: true },
+  ultra:   { renderScale: 2.0,  shadows: 'ultra', lights: 12, particles: 'high',   post: true,  bloom: true,  aa: 'fxaa', aniso: 16, materials: 'high', filmFx: true },
 };
 export const GFX_PRESET_ORDER = ['potato', 'verylow', 'low', 'medium', 'high', 'ultra'];
 export const GFX_PRESET_INFO = {
@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS = {
   graphicsPreset: 'high', // a GFX_PRESETS key or 'custom'
   ...GFX_PRESETS_HIGH(),
   fpsLimit: 0,       // 0 = off, else frames per second
+  dynamicRes: true,  // lower the render resolution automatically when the frame rate drops
   shake: 1.0,
   showFps: false,
   gore: 'full',      // full | reduced
@@ -36,7 +37,7 @@ export const DEFAULT_SETTINGS = {
   difficulty: 'damned',
 };
 
-function GFX_PRESETS_HIGH() { return { renderScale: 1.5, shadows: 'high', lights: 10, particles: 'high', post: true, bloom: true, aa: 'fxaa', aniso: 8, materials: 'high', filmFx: true }; }
+function GFX_PRESETS_HIGH() { return { renderScale: 1.5, shadows: 'high', lights: 8, particles: 'high', post: true, bloom: true, aa: 'fxaa', aniso: 8, materials: 'high', filmFx: true }; }
 function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function safeSet(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } }
 

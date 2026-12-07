@@ -66,11 +66,11 @@ export class HUD {
   reset() {
     this.notes.innerHTML = ''; this.dirs.innerHTML = ''; this.hpLagV = 100; this.bossLagV = 1;
     this.hideCard(); this.hideLore(); this.setPrompt(null); this.updateRelics(); this.bloodEl.innerHTML = '';
-    this.boss.classList.add('hidden'); this.titles.innerHTML = '';
+    this.boss.classList.add('hidden'); this.titles.innerHTML = ''; this._c = {};
   }
   show(on) { this.root.classList.toggle('hidden', !on); }
   setFps(on) { this.fps.classList.toggle('hidden', !on); }
-  fpsTick(dt) { this.fpsAcc += dt; this.fpsN++; if (this.fpsAcc > 0.5) { this.fps.textContent = `${Math.round(this.fpsN / this.fpsAcc)} FPS`; this.fpsAcc = 0; this.fpsN = 0; } }
+  fpsTick(dt) { this.fpsAcc += dt; this.fpsN++; if (this.fpsAcc > 0.5) { this.fps.textContent = `${Math.round(this.fpsN / this.fpsAcc)} FPS · ${Math.round((this.game.pixelRatio || 1) / Math.min(devicePixelRatio || 1, 2) * 100)}% RES`; this.fpsAcc = 0; this.fpsN = 0; } }
   cinematicBars(on, scope = false) { this.bars.classList.toggle('on', on); this.bars.classList.toggle('scope', on && scope); }
   skipHint(on) { this.skip.classList.toggle('on', on); }
   fade(v, time = 0) { this.fadeEl.style.transition = time ? `opacity ${time}s` : 'none'; this.fadeEl.style.opacity = v; }
@@ -205,6 +205,9 @@ export class HUD {
   }
   hideLore() { this.loreEl.classList.add('hidden'); }
 
+  // write DOM only when a value actually changes (style writes are costly on weak CPUs)
+  _set(key, el, prop, val) { const c = this._c || (this._c = {}); if (c[key] === val) return; c[key] = val; if (prop === 'text') el.textContent = val; else if (prop === 'class') el.className = val; else el.style[prop] = val; }
+  _tog(key, el, cls, on) { const c = this._c || (this._c = {}); const k = key + cls; if (c[k] === on) return; c[k] = on; el.classList.toggle(cls, on); }
   update(dt) {
     const g = this.game, p = g.player;
     // health
@@ -212,50 +215,53 @@ export class HUD {
     this.hpShown += (hp - this.hpShown) * Math.min(1, dt * 12);
     this.hpLagV = hp > this.hpLagV ? hp : this.hpLagV + (hp - this.hpLagV) * Math.min(1, dt * 2.2);
     const hpMax = p.maxHealth;
-    this.hpNum.textContent = Math.ceil(hp);
-    this.hpFill.style.width = `${Math.min(150, (this.hpShown / hpMax) * 100)}%`;
-    this.hpLag.style.width = `${Math.min(150, (this.hpLagV / hpMax) * 100)}%`;
-    this.root.classList.toggle('lowhp', hp < 30);
-    for (let i = 0; i < 3; i++) this.dashPips[i].className = i < p.dashCharges ? 'full' : (i === p.dashCharges ? 'charging' : '');
-    this.dashPips[Math.min(2, p.dashCharges)].style.setProperty('--k', p.dashRecharge.toFixed(2));
+    this._set('hpn', this.hpNum, 'text', String(Math.ceil(hp)));
+    this._set('hpf', this.hpFill, 'width', `${Math.min(150, (this.hpShown / hpMax) * 100).toFixed(1)}%`);
+    this._set('hpl', this.hpLag, 'width', `${Math.min(150, (this.hpLagV / hpMax) * 100).toFixed(1)}%`);
+    this._tog('root', this.root, 'lowhp', hp < 30);
+    for (let i = 0; i < 3; i++) this._set('dp' + i, this.dashPips[i], 'class', i < p.dashCharges ? 'full' : (i === p.dashCharges ? 'charging' : ''));
+    const kk = p.dashRecharge.toFixed(2), pip = this.dashPips[Math.min(2, p.dashCharges)];
+    if (this._c.dk !== kk + p.dashCharges) { this._c.dk = kk + p.dashCharges; pip.style.setProperty('--k', kk); }
     // weapon
     const w = g.weapons.current;
     if (w) {
       const info = w.hudInfo();
-      if (info.mag !== null && info.mag !== undefined) { this.wMag.textContent = info.mag; this.wRes.textContent = info.reserve !== null ? ` / ${info.reserve}` : ''; }
-      else if (info.reserve !== null && info.reserve !== undefined) { this.wMag.textContent = info.reserve; this.wRes.textContent = ''; }
-      else { this.wMag.textContent = '∞'; this.wRes.textContent = ''; }
-      this.wUnit.textContent = info.unit || '';
-      this.wMag.classList.toggle('low', info.mag !== null && info.mag !== undefined && info.magSize && info.mag <= Math.ceil(info.magSize / 4));
+      let mag, res = '';
+      if (info.mag !== null && info.mag !== undefined) { mag = String(info.mag); res = info.reserve !== null ? ` / ${info.reserve}` : ''; }
+      else if (info.reserve !== null && info.reserve !== undefined) mag = String(info.reserve);
+      else mag = '∞';
+      this._set('wm', this.wMag, 'text', mag); this._set('wr', this.wRes, 'text', res);
+      this._set('wu', this.wUnit, 'text', info.unit || '');
+      this._tog('wm', this.wMag, 'low', info.mag !== null && info.mag !== undefined && !!info.magSize && info.mag <= Math.ceil(info.magSize / 4));
       if (info.special) {
-        this.special.classList.remove('hidden');
-        this.spLabel.textContent = info.special.label;
-        this.spFill.style.width = `${Math.round(info.special.value * 100)}%`;
-        this.special.classList.toggle('full', !!info.special.full);
-        this.special.classList.toggle('danger', !!info.special.danger);
-      } else this.special.classList.add('hidden');
-      for (const id in this.slotEls) this.slotEls[id].classList.toggle('owned', p.owned.has(id));
+        this._tog('sp', this.special, 'hidden', false);
+        this._set('spl', this.spLabel, 'text', info.special.label);
+        this._set('spf', this.spFill, 'width', `${Math.round(info.special.value * 100)}%`);
+        this._tog('sp', this.special, 'full', !!info.special.full);
+        this._tog('sp', this.special, 'danger', !!info.special.danger);
+      } else this._tog('sp', this.special, 'hidden', true);
+      for (const id in this.slotEls) this._tog('slot' + id, this.slotEls[id], 'owned', p.owned.has(id));
     }
     // meter
-    this.meterFill.style.width = `${p.meter}%`;
-    this.meter.classList.toggle('ready', p.meter >= 100);
-    // crosshair spread / state
-    this.ch.classList.toggle('exec', !!g.abilities.target || !!(g.boss && g.boss.canFinish && g.boss.canFinish()));
-    this.ch.classList.toggle('zoom', p.zoom > 0.5);
+    this._set('mf', this.meterFill, 'width', `${Math.round(p.meter)}%`);
+    this._tog('meter', this.meter, 'ready', p.meter >= 100);
+    // crosshair state
+    this._tog('ch', this.ch, 'exec', !!g.abilities.target || !!(g.boss && g.boss.canFinish && g.boss.canFinish()));
+    this._tog('ch', this.ch, 'zoom', p.zoom > 0.5);
     // hitmarker
     if (this.hmT > 0) { this.hmT -= dt; if (this.hmT <= 0) this.hm.className = 'hitmarker'; }
     // boss
     const b = g.boss;
     if (b && b.barVisible && b.alive) {
-      this.boss.classList.remove('hidden');
+      this._tog('boss', this.boss, 'hidden', false);
       const f = Math.max(0, b.hp / b.maxHp);
       this.bossLagV = f > this.bossLagV ? f : this.bossLagV + (f - this.bossLagV) * Math.min(1, dt * 1.8);
-      this.bossFill.style.width = `${f * 100}%`; this.bossLag.style.width = `${this.bossLagV * 100}%`;
-      this.bossName.textContent = b.name;
-      this.bossPhaseEl.textContent = ['', 'I', 'II', 'III'][b.phase] || '';
-      this.boss.classList.toggle('stagger', b.mode === 'stagger');
-      this.boss.dataset.phase = b.phase;
-    } else this.boss.classList.add('hidden');
+      this._set('bf', this.bossFill, 'width', `${(f * 100).toFixed(1)}%`); this._set('bl', this.bossLag, 'width', `${(this.bossLagV * 100).toFixed(1)}%`);
+      this._set('bn', this.bossName, 'text', b.name);
+      this._set('bp', this.bossPhaseEl, 'text', ['', 'I', 'II', 'III'][b.phase] || '');
+      this._tog('boss', this.boss, 'stagger', b.mode === 'stagger');
+      if (this._c.bph !== b.phase) { this._c.bph = b.phase; this.boss.dataset.phase = b.phase; }
+    } else this._tog('boss', this.boss, 'hidden', true);
     // objective
     const z = g.level.currentZone;
     const obj = { causeway: 'Cross the causeway', vigil: 'Break the siege of the fortress', chapel: 'Claim what lies on the altar', crypt: 'A forgotten crypt', ossuary: 'A hidden ossuary', burning: 'Descend the Burning Way', pit: 'Survive the Pit of Chains', threshold: 'Face what waits beyond', arena: g.boss && g.boss.alive ? 'Slay the Gatekeeper' : 'The Gate stands open' }[z && z.id] || '';

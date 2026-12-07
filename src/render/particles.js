@@ -44,32 +44,43 @@ export class ParticleSystem {
     this.points = new THREE.Points(this.geo, this.mat);
     this.points.frustumCulled = false;
     this.points.renderOrder = 5;
-    this.alive = 0;
+    this.alive = 0; this.count = 0; this.drawn = -1;
+    this.geo.setDrawRange(0, 0);
   }
   // o: {x,y,z, vx,vy,vz, life, size, size1, color:[r,g,b], color1, alpha, alpha1, gravity, drag, floor}
   emit(o) {
     if (ParticleSystem.density < 1 && Math.random() > ParticleSystem.density) return;
-    const i = this.next; this.next = (this.next + 1) % this.max;
+    // live particles stay packed in [0, count); when full, overwrite round-robin
+    let i;
+    if (this.count < this.max) i = this.count++;
+    else { i = this.next; this.next = (this.next + 1) % this.max; }
     const i3 = i * 3;
     this.p[i3] = o.x; this.p[i3 + 1] = o.y; this.p[i3 + 2] = o.z;
     this.v[i3] = o.vx || 0; this.v[i3 + 1] = o.vy || 0; this.v[i3 + 2] = o.vz || 0;
     this.life[i] = o.life; this.maxLife[i] = o.life;
     this.s0[i] = o.size; this.s1[i] = o.size1 ?? o.size;
-    const c = o.color || [1, 1, 1], c1 = o.color1 || c;
-    this.c0[i3] = c[0]; this.c0[i3 + 1] = c[1]; this.c0[i3 + 2] = c[2];
+    const c0 = o.color || [1, 1, 1], c1 = o.color1 || c0;
+    this.c0[i3] = c0[0]; this.c0[i3 + 1] = c0[1]; this.c0[i3 + 2] = c0[2];
     this.c1[i3] = c1[0]; this.c1[i3 + 1] = c1[1]; this.c1[i3 + 2] = c1[2];
     this.a0[i] = o.alpha ?? 1; this.a1[i] = o.alpha1 ?? 0;
     this.grav[i] = o.gravity || 0; this.drag[i] = o.drag || 0; this.floorY[i] = o.floor ?? -1e9;
   }
+  // move particle j into slot i (used to keep the live range packed)
+  _move(j, i) {
+    const i3 = i * 3, j3 = j * 3;
+    for (const arr of [this.p, this.v, this.c0, this.c1]) { arr[i3] = arr[j3]; arr[i3 + 1] = arr[j3 + 1]; arr[i3 + 2] = arr[j3 + 2]; }
+    this.life[i] = this.life[j]; this.maxLife[i] = this.maxLife[j]; this.s0[i] = this.s0[j]; this.s1[i] = this.s1[j];
+    this.a0[i] = this.a0[j]; this.a1[i] = this.a1[j]; this.grav[i] = this.grav[j]; this.drag[i] = this.drag[j]; this.floorY[i] = this.floorY[j];
+  }
   update(dt) {
+    if (this.count === 0) { if (this.drawn !== 0) { this.drawn = 0; this.geo.setDrawRange(0, 0); } return; }
     const P = this.aPos.array, C = this.aCol.array, S = this.aSize.array, A = this.aAlpha.array;
-    let alive = 0;
-    for (let i = 0; i < this.max; i++) {
-      if (this.life[i] <= 0) { if (A[i] !== 0) { A[i] = 0; S[i] = 0; } continue; }
-      alive++;
+    let i = 0;
+    while (i < this.count) {
       this.life[i] -= dt;
+      if (this.life[i] <= 0) { const last = --this.count; if (i !== last) this._move(last, i); if (this.next > this.count) this.next = 0; continue; }
       const i3 = i * 3;
-      const t = 1 - Math.max(this.life[i], 0) / this.maxLife[i];
+      const t = 1 - this.life[i] / this.maxLife[i];
       const dr = Math.exp(-this.drag[i] * dt);
       this.v[i3] *= dr; this.v[i3 + 1] = this.v[i3 + 1] * dr - this.grav[i] * dt; this.v[i3 + 2] *= dr;
       this.p[i3] += this.v[i3] * dt; this.p[i3 + 1] += this.v[i3 + 1] * dt; this.p[i3 + 2] += this.v[i3 + 2] * dt;
@@ -79,13 +90,14 @@ export class ParticleSystem {
       C[i3 + 1] = this.c0[i3 + 1] + (this.c1[i3 + 1] - this.c0[i3 + 1]) * t;
       C[i3 + 2] = this.c0[i3 + 2] + (this.c1[i3 + 2] - this.c0[i3 + 2]) * t;
       S[i] = this.s0[i] + (this.s1[i] - this.s0[i]) * t;
-      const fadeIn = Math.min(1, t * 12);
-      A[i] = (this.a0[i] + (this.a1[i] - this.a0[i]) * t) * fadeIn;
-      if (this.life[i] <= 0) { A[i] = 0; S[i] = 0; }
+      A[i] = (this.a0[i] + (this.a1[i] - this.a0[i]) * t) * Math.min(1, t * 12);
+      i++;
     }
-    this.alive = alive;
-    this.aPos.needsUpdate = true; this.aCol.needsUpdate = true; this.aSize.needsUpdate = true; this.aAlpha.needsUpdate = true;
+    const n = this.count;
+    this.alive = n; this.drawn = n;
+    this.geo.setDrawRange(0, n);
+    for (const [attr, k] of [[this.aPos, 3], [this.aCol, 3], [this.aSize, 1], [this.aAlpha, 1]]) { attr.clearUpdateRanges(); attr.addUpdateRange(0, n * k); attr.needsUpdate = true; }
   }
-  clear() { this.life.fill(0); }
+  clear() { this.count = 0; this.next = 0; this.life.fill(0); this.drawn = -1; }
 }
 ParticleSystem.density = 1; // set from graphics settings

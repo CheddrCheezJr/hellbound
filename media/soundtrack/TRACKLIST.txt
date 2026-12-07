@@ -1,0 +1,16 @@
+HELLBOUND - Original Soundtrack, Layer I: The Gate
+
+All music is generated live by the game's own synthesizer (no samples).
+These tracks were rendered offline from that same engine.
+
+01  Hellbound (Main Theme)             - main menu
+02  The Ashen Causeway (Exploration)   - exploring the level
+03  Blood Seals (Combat)               - regular fights
+04  The Threshold (Tension)            - the approach to the boss
+05  The Gatekeeper I                   - boss, phase 1
+06  The Gatekeeper II - It Rages       - boss, phase 2
+07  The Gatekeeper III - Unchained Flame - boss, phase 3
+08  The Gatekeeper (Full Fight)        - the whole fight: tension, all three phases with their
+                                          transition stingers, ending in the victory theme
+09  The Gate Stands Open (Victory)     - after the Gatekeeper falls
+10  You Have Fallen                    - death screen

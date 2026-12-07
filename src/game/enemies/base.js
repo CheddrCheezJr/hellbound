@@ -1,6 +1,7 @@
 // Enemy base class: perception, navigation, physics, damage/stagger/death/gibs, hit flash.
 import * as THREE from 'three';
 import { clamp, damp, angleWrap, yawTo, rand, dist2D } from '../../core/util.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const DIFF_HP = { mortal: 0.8, damned: 1, hellbound: 1.15 };
 export const DIFF_AGGR = { mortal: 1.35, damned: 1, hellbound: 0.72 };
@@ -38,10 +39,12 @@ export class Enemy {
     this.staggerHp = this.maxHp * this.staggerFrac;
     this.body = { pos: this.position, vel: this.vel, radius: this.radius, height: this.height, stepHeight: this.flying ? 0.1 : 0.65, grounded: false };
     for (const d of this.sphereDefs) this.hitSpheres.push({ x: 0, y: 0, z: 0, r: d.r, part: d.part, mult: d.mult || 1 });
+    this.mergeParts();
     this.group.position.copy(this.position);
     this.group.rotation.y = this.facing;
     this.game.scene.add(this.group);
-    this.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+    const cast = this.game.actorShadows !== false;
+    this.group.traverse((o) => { if (o.isMesh) { o.castShadow = cast; } });
     if (this.spawnT > 0) { this.state = 'spawn'; this.game.fx.spawnPortal(this.position); this.game.audio.play('spawn', { pos: this.position, volume: 0.8 }); }
     this.updateSpheres();
   }
@@ -50,6 +53,38 @@ export class Enemy {
   part(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, gib = true) {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
     parent.add(m); if (gib) this.gibParts.push(m); return m;
+  }
+  // Merge static parts that share a joint and a material into one mesh (far fewer draw calls).
+  // Parts the code references directly (eyes, cores, armour plates...) are left alone.
+  mergeParts() {
+    const skip = new Set(['gibParts', 'mats', 'hitSpheres', 'sphereDefs', 'group', 'model']);
+    const keep = new Set();
+    for (const [k, v] of Object.entries(this)) {
+      if (skip.has(k) || !v) continue;
+      if (v.isMesh) keep.add(v);
+      else if (Array.isArray(v)) for (const x of v) if (x && x.isMesh) keep.add(x);
+    }
+    const gibSet = new Set(this.gibParts), groups = new Map();
+    this.model.traverse((o) => {
+      if (!o.isMesh || keep.has(o) || !o.parent) return;
+      const key = o.parent.uuid + '|' + o.material.uuid + '|' + gibSet.has(o) + '|' + o.renderOrder;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(o);
+    });
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      const parent = list[0].parent;
+      let geos = list.map((m) => { m.updateMatrix(); const g = m.geometry.clone(); g.applyMatrix4(m.matrix); return g; });
+      if (geos.some((g) => !g.index)) geos = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+      for (const g of geos) for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+      let merged = null;
+      try { merged = mergeGeometries(geos, false); } catch { merged = null; }
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, list[0].material);
+      parent.add(mesh);
+      for (const m of list) parent.remove(m);
+      if (gibSet.has(list[0])) { const rm = new Set(list); this.gibParts = this.gibParts.filter((m) => !rm.has(m)); this.gibParts.push(mesh); }
+    }
   }
   joint(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
   sphere(ox, oy, oz, r, part = 'body', mult = 1) { this.sphereDefs.push({ ox, oy, oz, r, part, mult }); }

@@ -17,19 +17,23 @@ export class AudioEngine {
     this.comp = ctx.createDynamicsCompressor();
     this.comp.threshold.value = -12; this.comp.knee.value = 8; this.comp.ratio.value = 5;
     this.comp.attack.value = 0.002; this.comp.release.value = 0.2;
-    this.master.connect(this.comp).connect(ctx.destination);
+    // remove inaudible sub-bass/DC before the compressor (fast kick tails were piling up below 30 Hz
+    // and making the compressor squash the music in the boss fight)
+    const hp1 = ctx.createBiquadFilter(); hp1.type = 'highpass'; hp1.frequency.value = 30; hp1.Q.value = 0.7;
+    const hp2 = ctx.createBiquadFilter(); hp2.type = 'highpass'; hp2.frequency.value = 30; hp2.Q.value = 0.7;
+    this.master.connect(hp1).connect(hp2).connect(this.comp).connect(ctx.destination);
     this.musicBus = ctx.createGain(); this.musicBus.connect(this.master);
     this.sfxBus = ctx.createGain(); this.sfxBus.connect(this.master);
     this.ambBus = ctx.createGain(); this.ambBus.connect(this.sfxBus);
     this.duck = ctx.createGain(); this.duck.connect(this.sfxBus); // world sounds that can be muffled
     this.reverb = ctx.createConvolver();
-    this.reverb.buffer = this._impulse(3.2, 2.6);
+    this.reverb.buffer = this._impulse(this.lite ? 1.4 : 3.2, 2.6);
     this.reverbIn = ctx.createGain(); this.reverbIn.gain.value = 1;
     this.reverbIn.connect(this.reverb);
     this.reverbOut = ctx.createGain(); this.reverbOut.gain.value = 0.55;
     this.reverb.connect(this.reverbOut).connect(this.sfxBus);
     this.musicReverbIn = ctx.createGain();
-    const mr = ctx.createConvolver(); mr.buffer = this._impulse(2.4, 3);
+    const mr = ctx.createConvolver(); mr.buffer = this._impulse(this.lite ? 1.1 : 2.4, 3);
     const mrOut = ctx.createGain(); mrOut.gain.value = 0.5;
     this.musicReverbIn.connect(mr).connect(mrOut).connect(this.musicBus);
     // noise buffers

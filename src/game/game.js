@@ -108,6 +108,7 @@ export class Game {
     this.loadLayer('gate');
     onProgress(0.95); await tick();
     this.post = new Post(r, scene, this.camera, this.vmScene, this.vmCamera);
+    if (this.settings.get('gfxAuto') !== 2) { const d = this.detectGfx(); this.settings.applyPreset(d.preset); this.settings.set('gfxAuto', 2); this.gfxDetected = d; }
     this.applySettings();
     this.settings.onChange(() => this.applySettings());
     addEventListener('resize', () => this.resize());
@@ -151,31 +152,73 @@ export class Game {
   // ------------------------------------------------------------------ settings
   applySettings() {
     const s = this.settings, r = this.renderer;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    this.pixelRatio = clamp(Math.min(s.get('renderScale') ?? 1, dpr), 0.25, 2);
-    // shadows: off / low / high / ultra (map size and covered area)
+    // shadows: off / low / high / ultra (map size, covered area, filtering)
     const sh = s.get('shadows'), shOn = sh !== 'off';
     r.shadowMap.enabled = shOn; this.sun.castShadow = shOn;
+    const type = sh === 'ultra' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    if (r.shadowMap.type !== type) { r.shadowMap.type = type; this.markMaterialsDirty(); }
+    r.shadowMap.autoUpdate = false; this.shadowEvery = sh === 'ultra' ? 1 : 2;
     const ms = sh === 'ultra' ? 4096 : sh === 'high' ? 2048 : 1024, ext = sh === 'ultra' ? 60 : sh === 'high' ? 45 : 32;
     const sc = this.sun.shadow.camera;
     if (this.sun.shadow.mapSize.x !== ms || sc.right !== ext) {
       this.sun.shadow.mapSize.set(ms, ms); sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.updateProjectionMatrix();
       if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
     }
+    // characters only cast shadows on the higher shadow settings (each body part is a draw call)
+    const actorShadows = sh === 'high' || sh === 'ultra';
+    if (this.actorShadows !== actorShadows) {
+      this.actorShadows = actorShadows;
+      for (const a of this.actors()) a.group.traverse((o) => { if (o.isMesh) o.castShadow = actorShadows; });
+    }
     this.lights.setPoolSize(s.get('lights') ?? 10);
-    ParticleSystem.density = { low: 0.35, medium: 0.65, high: 1 }[s.get('particles')] ?? 1;
+    const parts = s.get('particles');
+    ParticleSystem.density = { low: 0.35, medium: 0.65, high: 1 }[parts] ?? 1;
+    this.fx.maxGibs = { low: 40, medium: 80, high: 140 }[parts] ?? 140;
+    const lowMats = s.get('materials') === 'low';
+    this.sky.material.uniforms.uOct.value = lowMats ? 2 : parts === 'high' ? 5 : 3;
     if (this.post) {
       this.post.enabled = s.get('post') !== false;
       this.post.bloom.enabled = !!s.get('bloom'); this.post.bloom.strength = 0.75;
+      this.post.bloomDiv = (s.get('lights') ?? 8) <= 4 ? 4 : 2; // cheaper bloom on the low tiers
+      this.post.u.uExposure.value = this.renderer.toneMappingExposure;
       this.post.fxaa.enabled = s.get('aa') === 'fxaa';
       this.post.setFilm(s.get('filmFx') !== false);
     }
+    this.swapMaterials(lowMats);
     this.applyTextureSettings();
     if (this.audio) this.audio.setVolumes(s.get('master'), s.get('music'), s.get('sfx'));
     this.hud && this.hud.setFps(s.get('showFps'));
+    this.applyResolution();
+  }
+  applyResolution() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const base = Math.min(this.settings.get('renderScale') ?? 1, dpr);
+    const drs = this.settings.get('dynamicRes') === false ? 1 : (this.drs ?? 1);
+    this.pixelRatio = clamp(base * drs, 0.3, 2);
     this.resize();
   }
-  // texture filtering + material detail (normal maps and environment reflections)
+  markMaterialsDirty() { const f = (o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); }; this.scene.traverse(f); this.vmScene.traverse(f); }
+  // Low material detail: swap physically based materials for Lambert (no specular, no reflections)
+  swapMaterials(low) {
+    if (!this.materials) return;
+    if (!this.matPairs) {
+      this.matPairs = new Map(); this.stdMaterials = { ...this.materials };
+      for (const m of Object.values(this.stdMaterials)) {
+        if (!m || !m.isMeshStandardMaterial) continue;
+        const l = new THREE.MeshLambertMaterial({ color: m.color, map: m.map, emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity, transparent: m.transparent, opacity: m.opacity, side: m.side, fog: m.fog, depthWrite: m.depthWrite });
+        l.userData = { ...m.userData };
+        this.matPairs.set(m, l);
+      }
+    }
+    if (this._lowMats === low) return;
+    this._lowMats = low;
+    const swap = new Map();
+    for (const [std, lam] of this.matPairs) { if (low) swap.set(std, lam); else swap.set(lam, std); }
+    const f = (o) => { if (o.material && swap.has(o.material)) o.material = swap.get(o.material); };
+    this.scene.traverse(f); this.vmScene.traverse(f);
+    for (const [k, m] of Object.entries(this.stdMaterials)) if (this.matPairs.has(m)) this.materials[k] = low ? this.matPairs.get(m) : m;
+  }
+  // texture filtering + environment reflections (reflections are off on low material detail)
   applyTextureSettings() {
     if (!this.materials) return;
     const aniso = Math.max(1, Math.min(this.settings.get('aniso') || 1, this.renderer.capabilities.getMaxAnisotropy()));
@@ -183,15 +226,29 @@ export class Game {
     const key = aniso + (low ? 'L' : 'H');
     if (this._texKey === key) return;
     this._texKey = key;
-    for (const m of Object.values(this.materials)) {
+    for (const m of Object.values(this.stdMaterials || this.materials)) {
       if (!m || !m.isMaterial) continue;
-      if (m.userData.fullNormal === undefined) m.userData.fullNormal = m.normalMap || null;
-      const nm = low ? null : m.userData.fullNormal;
-      if (m.normalMap !== nm) { m.normalMap = nm; m.needsUpdate = true; }
-      for (const t of [m.map, m.emissiveMap, m.userData.fullNormal]) if (t && t.anisotropy !== aniso) { t.anisotropy = aniso; t.needsUpdate = true; }
+      for (const t of [m.map, m.emissiveMap, m.normalMap]) if (t && t.anisotropy !== aniso) { t.anisotropy = aniso; t.needsUpdate = true; }
     }
     this.scene.environment = low ? null : this.envMap;
     this.vmScene.environment = low ? null : this.envMap;
+  }
+  // pick a starting preset from the GPU and device class (first launch only)
+  detectGfx() {
+    const order = ['potato', 'verylow', 'low', 'medium', 'high', 'ultra'], rank = (p) => order.indexOf(p);
+    let name = '';
+    try { const gl = this.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); } catch { /* ignore */ }
+    const n = name.toLowerCase(), ua = navigator.userAgent || '';
+    const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
+    let p = 'high';
+    if (/swiftshader|llvmpipe|softpipe|software|basic render/.test(n)) p = 'potato';
+    else if (/mali|powervr|adreno|videocore|tegra|img |sgx/.test(n)) p = 'verylow';
+    else if (/intel/.test(n)) p = /iris|xe|arc/.test(n) ? 'medium' : /uhd graphics (6[0-1]|5)|hd graphics ([2-5]|$)/.test(n) ? 'verylow' : 'low';
+    else if (/radeon|amd/.test(n) && /stoney|r[2-5] |vega 3|vega 6|graphics$/.test(n)) p = 'low';
+    if (/CrOS/.test(ua) && rank(p) > rank('low')) p = 'low';
+    if (/Android|iPhone|iPad/.test(ua) && rank(p) > rank('verylow')) p = 'verylow';
+    if (cores <= 4 && mem <= 4 && rank(p) > rank('verylow')) p = order[rank(p) - 1];
+    return { preset: p, gpu: name };
   }
   vFov(hfovDeg) { const aspect = innerWidth / innerHeight; const h = hfovDeg * Math.PI / 180; return clamp(2 * Math.atan(Math.tan(h / 2) / aspect) * 180 / Math.PI, 45, 100); }
   resize() {
@@ -207,6 +264,7 @@ export class Game {
 
   // ------------------------------------------------------------------ flow
   initAudio() {
+    this.audio.lite = ['potato', 'verylow'].includes(this.settings.get('graphicsPreset'));
     this.audio.init();
     if (this.audio.ready) { this.music.start(); this.ambience.start(); this.applySettings(); }
   }
@@ -361,9 +419,9 @@ export class Game {
     this.camPunch = damp(this.camPunch || 0, 0, 7, realDt);
   }
   slowmo(scale, dur) { this.slowScale = scale; this.slowT = Math.max(this.slowT, dur); }
-  targets() { const t = this.enemies.filter((e) => e.alive); if (this.boss && this.boss.alive && !this.boss.untargetable) t.push(this.boss); return t; }
-  actors() { const t = this.enemies.slice(); if (this.boss && this.boss.alive) t.push(this.boss); return t; }
-  spawnEnemy(type, x, y, z, opts = {}) { const e = createEnemy(this, type, x, y, z, opts); this.enemies.push(e); return e; }
+  targets() { if (this._tgt) return this._tgt; const t = this.enemies.filter((e) => e.alive); if (this.boss && this.boss.alive && !this.boss.untargetable) t.push(this.boss); return (this._tgt = t); }
+  actors() { if (this._act) return this._act; const t = this.enemies.slice(); if (this.boss && this.boss.alive) t.push(this.boss); return (this._act = t); }
+  spawnEnemy(type, x, y, z, opts = {}) { const e = createEnemy(this, type, x, y, z, opts); this.enemies.push(e); this._act = this._tgt = null; return e; }
   spawnPickup(type, x, y, z, opts = {}) { const p = new Pickup(this, type, x, y, z, opts); this.level.pickups.push(p); return p; }
   dropAmmo(pos, n = 1) {
     const p = this.player, opts = [];
@@ -482,17 +540,34 @@ export class Game {
     const lim = this.settings.get('fpsLimit');
     if (lim && now - (this.lastFrameT || 0) < 1000 / lim - 1.5) return;
     this.lastFrameT = now;
+    this.updateDynamicRes(Math.max(0.0001, (now - this.last) / 1000));
     const rawDt = Math.max(0.0001, (now - this.last) / 1000);
     const realDt = Math.min(0.05, rawDt);
     this.last = now;
     this.realTime += realDt;
     this.hud.fpsTick(rawDt);
+    const cpu0 = performance.now();
     const steps = this.warp || 1;
     try { for (let i = 0; i < steps; i++) { this.update(realDt); if (i < steps - 1) this.input.endFrame(); } } catch (err) { console.error(err); }
     this.render(realDt);
     this.input.endFrame();
+    const pf = this._perf;
+    if (pf) { pf.frames++; pf.cpu += performance.now() - cpu0; pf.calls += this.renderer.info.render.calls; pf.tris += this.renderer.info.render.triangles; this.renderer.info.reset(); }
+  }
+  updateDynamicRes(raw) {
+    if (this.settings.get('dynamicRes') === false || !['playing', 'intro', 'victoryCam'].includes(this.state)) { this.drsAcc = 0; this.drsN = 0; return; }
+    this.drsAcc = (this.drsAcc || 0) + raw; this.drsN = (this.drsN || 0) + 1;
+    if (this.drsAcc < 1.2) return;
+    const fps = this.drsN / this.drsAcc; this.drsAcc = 0; this.drsN = 0;
+    const lim = this.settings.get('fpsLimit'), target = (lim ? Math.min(lim, 60) : 60) * 0.85;
+    let d = this.drs ?? 1;
+    if (fps < target * 0.85) d *= fps < target * 0.5 ? 0.72 : 0.86;
+    else if (fps > target * 1.1) d *= 1.07;
+    d = clamp(d, 0.3, 1);
+    if (Math.abs(d - (this.drs ?? 1)) > 0.015) { this.drs = d; this.applyResolution(); }
   }
   update(realDt) {
+    this._act = null; this._tgt = null;
     const st = this.state;
     if (st === 'menu') { this.updateMenuCam(realDt); this.updateWorldFx(realDt); return; }
     if (st === 'intro') { this.updateIntro(realDt); this.updateImpact(realDt); this.trauma = Math.max(0, this.trauma - realDt * 1.2); this.updateWorldFx(realDt); return; }
@@ -548,8 +623,21 @@ export class Game {
     this.updateMusic(realDt);
     this.hud.update(realDt);
   }
+  // skip level chunks and pickups the fog has fully swallowed (saves hundreds of draw calls)
+  updateCulling(dt) {
+    this.cullT = (this.cullT || 0) - dt;
+    if (this.cullT > 0 || !this.level || !this.level.meshes) return;
+    this.cullT = 0.12;
+    const cam = this.camera.position, dens = Math.max(0.004, this.scene.fog.density);
+    const cutoff = clamp(2.15 / dens, 70, 420);
+    if (!this.cullList) this.cullList = this.level.meshes.near.map((m) => { m.geometry.computeBoundingSphere(); return { m, c: m.geometry.boundingSphere.center, r: m.geometry.boundingSphere.radius }; });
+    for (const e of this.cullList) e.m.visible = cam.distanceTo(e.c) - e.r < cutoff;
+    const pick = Math.min(cutoff, 75);
+    for (const p of this.level.pickups) if (!p.removed && p.mesh) p.mesh.visible = p.alive && cam.distanceTo(p.base) < pick;
+  }
   updateWorldFx(dt) {
     const cam = this.camera.position;
+    this.updateCulling(dt || 0.016);
     this.fx.update(dt, cam);
     this.lights.update(dt, cam);
     const lava = this.materials.lava;
@@ -587,6 +675,8 @@ export class Game {
     this.music.setState(enc || near || this.time - this.lastCombatT < 3 ? 'combat' : base);
   }
   render(dt) {
+    this.frameNo = (this.frameNo || 0) + 1;
+    if (this.renderer.shadowMap.enabled && this.frameNo % (this.shadowEvery || 1) === 0) this.renderer.shadowMap.needsUpdate = true;
     this.post.u.uTime.value = this.realTime;
     this.post.render(dt);
   }
@@ -662,6 +752,8 @@ export class Game {
       manual: (on = true) => { g.manual = on; g.last = performance.now(); },
       step: (dt = 1 / 60) => { g.realTime += dt; g.update(dt); g.render(dt); g.input.endFrame(); },
       fps: () => g.hud.fps.textContent,
+      perf: () => g._perf,
+      perfReset: () => { g._perf = { frames: 0, t0: performance.now(), cpu: 0, calls: 0, tris: 0 }; g.renderer.info.autoReset = false; },
     };
   }
 }

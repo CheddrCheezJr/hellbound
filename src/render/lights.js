@@ -28,7 +28,7 @@ export class LightManager {
     n = Math.max(1, Math.round(n));
     while (this.pool.length > n) { const l = this.pool.pop(); this.scene.remove(l); l.dispose(); }
     while (this.pool.length < n) { const l = new THREE.PointLight(0xff6020, 0, 20, 2); l.position.set(0, -1000, 0); this.scene.add(l); this.pool.push(l); }
-    const flashes = n <= 2 ? 1 : 3;
+    const flashes = n <= 4 ? 1 : n <= 8 ? 2 : 3;
     while (this.flashes.length > flashes) { const f = this.flashes.pop(); this.scene.remove(f.light); f.light.dispose(); }
     while (this.flashes.length < flashes) { const l = new THREE.PointLight(0xffa040, 0, 18, 2); l.position.set(0, -1000, 0); this.scene.add(l); this.flashes.push({ light: l, life: 0, max: 1, intensity: 0 }); }
     this.assignTimer = 0;
