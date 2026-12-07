@@ -58,12 +58,22 @@ class Worley {
 
 function canvas(n) { const c = document.createElement('canvas'); c.width = c.height = n; return c; }
 
+// Albedo lift: the generators were authored very dark (stone averaged ~50/255, far below real stone), which no
+// amount of light could rescue. Lift brightness on a gamma curve applied to luminance, so dark surfaces gain the most,
+// bright ones (bone, gold) barely move and every texture keeps its hue and saturation.
+export const ALBEDO_GAMMA = 0.56;
+const LIFT = new Float32Array(256);
+for (let i = 1; i < 256; i++) LIFT[i] = (255 * Math.pow(i / 255, ALBEDO_GAMMA)) / i;
+
 function finish(N, rgb, height, normalStrength, opts = {}) {
   const c = canvas(N), ctx = c.getContext('2d');
   const img = ctx.createImageData(N, N);
+  const lift = !opts.raw;
   for (let i = 0, j = 0; i < N * N; i++, j += 4) {
-    img.data[j] = clamp(rgb[i * 3], 0, 255); img.data[j + 1] = clamp(rgb[i * 3 + 1], 0, 255);
-    img.data[j + 2] = clamp(rgb[i * 3 + 2], 0, 255); img.data[j + 3] = 255;
+    let r = clamp(rgb[i * 3], 0, 255), g = clamp(rgb[i * 3 + 1], 0, 255), b = clamp(rgb[i * 3 + 2], 0, 255);
+    if (lift) { const k = LIFT[Math.round(0.299 * r + 0.587 * g + 0.114 * b)] || 1; r *= k; g *= k; b *= k; }
+    img.data[j] = clamp(r, 0, 255); img.data[j + 1] = clamp(g, 0, 255);
+    img.data[j + 2] = clamp(b, 0, 255); img.data[j + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
   const map = new THREE.CanvasTexture(c);
@@ -270,7 +280,7 @@ function lava(N, seed) {
     const b = 255 * clamp(crust * 0.15 + Math.pow(heat, 4) * 0.35, 0, 1);
     rgb[i * 3] = r; rgb[i * 3 + 1] = g; rgb[i * 3 + 2] = b;
   }
-  return finish(N, rgb, null, 0);
+  return finish(N, rgb, null, 0, { raw: true }); // lava is its own emissive map: keep it as authored
 }
 
 function tiles(N, seed) {

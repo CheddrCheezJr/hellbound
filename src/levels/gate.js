@@ -22,10 +22,10 @@ export const GATE = {
   spawn: { x: 0, y: 0, z: 4, yaw: 0 },
   killY: -40,
   nav: [-60, -500, 60, 20],
-  fog: { color: 0x1d0906, density: 0.011 },
-  sky: { top: 0x080203, horizon: 0x5a1406, glow: 0xff4a10, intensity: 1.0 },
-  sun: { color: 0xff8a5a, intensity: 1.9, dir: [0.55, 0.8, 0.35] },
-  ambient: { sky: 0x8a4a38, ground: 0x2a120c, intensity: 1.5 },
+  fog: { color: 0x2c0e09, density: 0.011 },
+  sky: { top: 0x100304, horizon: 0x5a1406, glow: 0xff4a10, intensity: 1.0 },
+  sun: { color: 0xff8a5a, intensity: 2.5, dir: [0.55, 0.8, 0.35] },
+  ambient: { sky: 0xc08070, ground: 0x5a3428, intensity: 2.4 },
   intro: { create: (game) => new GateIntro(game) },
   arena: ARENA,
 
@@ -366,9 +366,9 @@ export const GATE = {
     L.zone([-36, -5, -206, -24, 10, -190], { id: 'ossuary', fog: 0.022, amb: 'interior', music: 'explore', title: 'OSSUARY OF THE NAMELESS', secretArea: true, light: 1.8 });
     L.zone([-60, -60, -70, 60, 200, 30], { id: 'causeway', title: 'THE ASHEN CAUSEWAY', sub: 'LAYER I — THE GATE', fog: 0.010, amb: 'outdoor', music: 'explore' });
     L.zone([-60, -60, -146, 60, 200, -70], { id: 'vigil', title: 'FORTRESS OF VIGIL', fog: 0.012, amb: 'outdoor', music: 'explore' });
-    L.zone([-36, -60, -210, 30, 200, -146], { id: 'chapel', title: 'CHAPEL OF ASH', fog: 0.017, amb: 'interior', music: 'explore', light: 1.9 });
+    L.zone([-36, -60, -210, 30, 200, -146], { id: 'chapel', title: 'CHAPEL OF ASH', fog: 0.017, amb: 'interior', music: 'explore', light: 2.4 });
     L.zone([-60, -60, -302, 60, 200, -206], { id: 'burning', title: 'THE BURNING WAY', fog: 0.012, amb: 'outdoor', music: 'explore' });
-    L.zone([-60, -60, -364, 60, 200, -302], { id: 'pit', title: 'THE PIT OF CHAINS', fog: 0.011, amb: 'arena', music: 'explore', light: 1.3 });
+    L.zone([-60, -60, -364, 60, 200, -302], { id: 'pit', title: 'THE PIT OF CHAINS', fog: 0.011, amb: 'arena', music: 'explore', light: 1.6 });
     L.zone([-60, -60, -431, 60, 200, -364], { id: 'threshold', title: 'THE THRESHOLD', sub: 'IT KNOWS YOU ARE COMING', fog: 0.010, amb: 'arena', music: 'tension' });
     // move the arena zone to the end so specific zones are matched first
     const az = L.zones.find((z) => z.id === 'arena'); L.zones.splice(L.zones.indexOf(az), 1); L.zones.push(az);

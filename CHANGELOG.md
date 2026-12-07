@@ -5,6 +5,18 @@ Versions are `X.YY.ZZ`:
 - **0.XX.00** — big / major updates (patch resets to 00)
 - **X.00.00** — new full releases (minor and patch reset to 00)
 
+## 0.06.04 — 2026-12-07 · Brightness pass
+- The game was far too dark: on average the screen sat at 6–12 out of 255, with 75–96% of pixels near-black.
+  It now averages about 40–46 on every preset, with roughly 15–40% near-black, and the infernal red mood is kept.
+- Root cause: the generated stone, ground, wood and tile textures were authored almost black (stone averaged ~50/255).
+  They are now lifted on a curve that brightens dark surfaces most and keeps every texture's hue.
+- Brighter, less saturated ambient light; stronger sun; slightly higher exposure; lighter fog and sky so distant
+  shapes read as silhouettes instead of vanishing into black
+- The lower presets (fewer dynamic lights, no reflections) get extra ambient light so they are not darker than High
+- More ambient light in the Chapel of Ash and the Pit of Chains
+- Toned down the red-and-black floor tiles, which turned neon once lit properly
+- New **Brightness** slider in Settings → Graphics (50%–200%) for dim or bright screens
+
 ## 0.06.03 — 2026-12-07 · Hotfix
 - Fix: softlock in the Chapel of Ash. Taking the weapon from the altar spawned most of the fight on top of the chapel
   roof, out of sight and out of reach, so the wave never ended and the doors stayed sealed.

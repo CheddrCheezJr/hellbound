@@ -29,7 +29,11 @@ import { HUD } from '../ui/hud.js';
 import { Gore } from './gore.js';
 import { Menus } from '../ui/menus.js';
 import { LAYERS } from '../levels/registry.js';
+
 import { VERSION } from '../version.js';
+
+// scene exposure before the player's Brightness setting is applied
+const BASE_EXPOSURE = 1.6;
 
 const WEAPON_INFO = {
   judgement: { name: 'JUDGEMENT', desc: 'Infernal hand cannon. Six heavy slugs that pierce flesh. Headshots devastate. [RMB] Aim.' },
@@ -55,7 +59,7 @@ export class Game {
   // ------------------------------------------------------------------ boot
   async boot(onProgress = () => {}) {
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.3;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = BASE_EXPOSURE;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.setClearColor(0x050202);
@@ -157,7 +161,7 @@ export class Game {
     su.uTop.value.set(def.sky.top); su.uHorizon.value.set(def.sky.horizon); su.uGlow.value.set(def.sky.glow); su.uIntensity.value = def.sky.intensity;
     this.sun.color.set(def.sun.color); this.sun.intensity = def.sun.intensity;
     this.sunDir = new THREE.Vector3(...def.sun.dir).normalize();
-    this.hemi.color.set(def.ambient.sky); this.hemi.groundColor.set(def.ambient.ground); this.hemi.intensity = def.ambient.intensity;
+    this.hemi.color.set(def.ambient.sky); this.hemi.groundColor.set(def.ambient.ground); this.hemi.intensity = def.ambient.intensity * this.ambientK();
     this.fx.setFog(def.fog.density);
   }
 
@@ -183,6 +187,11 @@ export class Game {
       for (const a of this.actors()) a.group.traverse((o) => { if (o.isMesh) o.castShadow = actorShadows; });
     }
     this.lights.setPoolSize(s.get('lights') ?? 10);
+    // fewer dynamic lights and no reflections on the low tiers: lift the ambient so they are not darker
+    const nl = s.get('lights') ?? 8, prevK = this._ambK || 1;
+    this._ambK = (nl <= 2 ? 1.3 : nl <= 4 ? 1.15 : nl <= 6 ? 1.05 : 1) * (s.get('materials') === 'low' ? 1.1 : 1);
+    if (this.hemi && prevK !== this._ambK) { this.hemi.intensity *= this._ambK / prevK; if (this.lightTarget) this.lightTarget *= this._ambK / prevK; }
+    r.toneMappingExposure = BASE_EXPOSURE * (s.get('brightness') ?? 1);
     const parts = s.get('particles');
     ParticleSystem.density = { low: 0.35, medium: 0.65, high: 1 }[parts] ?? 1;
     this.fx.maxGibs = { low: 40, medium: 80, high: 140 }[parts] ?? 140;
@@ -209,6 +218,7 @@ export class Game {
     this.pixelRatio = clamp(base * drs, 0.3, 2);
     this.resize();
   }
+  ambientK() { return this._ambK || 1; }
   markMaterialsDirty() { const f = (o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); }; this.scene.traverse(f); this.vmScene.traverse(f); }
   // Low material detail: swap physically based materials for Lambert (no specular, no reflections)
   swapMaterials(low) {
@@ -495,7 +505,7 @@ export class Game {
   }
   enterZone(z) {
     if (z.fog) this.fogTarget = z.fog;
-    this.lightTarget = this.level.def.ambient.intensity * (z.light || 1);
+    this.lightTarget = this.level.def.ambient.intensity * (z.light || 1) * this.ambientK();
     if (z.amb) this.ambience.setProfile(z.amb);
     if (z.title && !this.shownTitles.has(z.id)) { this.shownTitles.add(z.id); this.hud.areaTitle(z.title, z.sub || ''); }
   }

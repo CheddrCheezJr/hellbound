@@ -140,6 +140,7 @@ export class Menus {
           ${choice('materials', 'Material Detail', [['low', 'LOW'], ['high', 'HIGH']], 'Low removes surface relief and reflections')}
           ${choice('aniso', 'Texture Filtering', [[1, 'OFF'], [2, '2×'], [4, '4×'], [8, '8×'], [16, '16×']])}
         </div><div>
+          ${slider('brightness', 'Brightness', 0.5, 2, 0.05)}
           ${toggle('post', 'Post-Processing', 'Off is fastest; disables bloom, AA and impact frames')}
           ${toggle('bloom', 'Bloom')}
           ${choice('aa', 'Anti-Aliasing', [['off', 'OFF'], ['fxaa', 'FXAA']])}

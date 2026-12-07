@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS = {
   sensitivity: 1.0,
   invertY: false,
   fov: 100,          // horizontal FOV in degrees
+  brightness: 1.0,   // exposure multiplier (0.5 – 2)
   master: 0.8,
   music: 0.65,
   sfx: 0.9,

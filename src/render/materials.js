@@ -12,7 +12,7 @@ export function createMaterials(tex) {
     ground: std({ map: t.ground.map, normalMap: t.ground.normal, roughness: 1, metalness: 0 }, 7),
     metal: std({ map: t.metal.map, normalMap: t.metal.normal, roughness: 0.55, metalness: 0.75 }, 2.5),
     wood: std({ map: t.wood.map, normalMap: t.wood.normal, roughness: 0.9, metalness: 0 }, 2.5),
-    tiles: std({ map: t.tiles.map, normalMap: t.tiles.normal, roughness: 0.6, metalness: 0.05 }, 6),
+    tiles: std({ map: t.tiles.map, normalMap: t.tiles.normal, roughness: 0.6, metalness: 0.05, color: 0xa89a9a }, 6), // tempered: red tiles under red light
     lava: std({ map: t.lava.map, emissiveMap: t.lava.map, emissive: 0xffffff, emissiveIntensity: 2.2, roughness: 0.7, metalness: 0 }, 14),
     gold: std({ map: t.gold.map, normalMap: t.gold.normal, roughness: 0.38, metalness: 0.9, color: 0xd8b070 }, 1.5),
     bone: std({ map: t.bone.map, normalMap: t.bone.normal, roughness: 0.75, metalness: 0 }, 1.2),
