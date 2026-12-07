@@ -1,0 +1,50 @@
+# HELLBOUND changelog
+
+Versions are `X.YY.ZZ`:
+- **0.00.XX** — small / medium updates and hotfixes
+- **0.XX.00** — big / major updates (patch resets to 00)
+- **X.00.00** — new full releases (minor and patch reset to 00)
+
+## 0.06.01 — 2026-12-07
+- Version numbering: the version is shown on the main menu and pause screen
+- Added this changelog
+
+## 0.06.00 — 2026-12-04 · Performance overhaul
+- Graphics preset picked automatically from the GPU on first launch (Chromebooks cap at Low)
+- Dynamic resolution keeps the frame rate up (Settings → Graphics)
+- Fog culling, merged enemy meshes, instanced blood decals: draw calls roughly halved
+- Particles update only live entries; sky drawn last with lighter noise; one fewer post pass
+- Cheaper shading, lights, shadows and bloom on the lower presets; lighter audio reverb on weak devices
+- HUD only touches the DOM when a value changes
+- Fix: sub-bass from fast kick drums pumped the compressor and squashed the phase 3 boss music
+- Soundtrack exported to `media/soundtrack/`
+
+## 0.05.00 — 2026-12-04 · Graphic executions
+- Per-execution dismemberment: torn in half, skull burst, heart ripped out and crushed, impaled
+- Stump blood fountains, bone shards, pooled decals, blood running down the screen
+- Gore setting (Full / Reduced)
+- Fix: stagger glow no longer washes enemies out; health orbs no longer fly into the camera; area titles no longer overlap
+
+## 0.04.00 — 2026-12-04 · Graphics options and cinematic opening
+- Presets Potato, Very Low, Low, Medium, High, Ultra plus Custom; tabbed settings
+- Render resolution, shadows, lights, particles, material detail, texture filtering, post-processing, bloom, FXAA, film grain, FPS limit
+- New 30-second, seven-shot opening cutscene with narration, letterbox and a comet arrival
+
+## 0.03.00 — 2026-12-03 · Impact frames
+- Realtime impact frames: inked two-tone silhouettes, speed lines, polarity flips, red frames when you are hit hard
+- Screen-space shockwave, camera punch and sub-bass hits on heavy attacks
+- Impact Frames toggle for photosensitive players
+
+## 0.02.00 — 2026-12-03 · Momentum movement
+- Always-fast running, 3-charge dash with invulnerability, dash-jump
+- Slide and slide-jump, ground slam and slam bounce, wall jumps and wall sliding
+- Enemies and the Gatekeeper retuned for the faster player; invisible walls so jumps cannot skip seals
+- Removed the key hint under the Wrath meter
+
+## 0.01.00 — 2026-12-03 · First playable build
+- Layer I: The Gate, from the Ashen Causeway to the Gatekeeper's arena
+- Weapons: Hellbreaker, Soulreaver, Judgement, Abyssal
+- Executions, Wrath meter, three demonic relics and secrets
+- Thralls, Acolytes, Gargoyles and Pit Brutes; the three-phase Gatekeeper with a finisher
+- Procedural textures, synthesized sound effects and dynamic music
+- HUD, main, settings, pause, death and victory menus

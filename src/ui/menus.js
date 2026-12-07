@@ -2,6 +2,7 @@
 import { RELICS } from '../game/pickups.js';
 import { LAYERS } from '../levels/registry.js';
 import { GFX_PRESET_ORDER, GFX_PRESET_INFO, GFX_KEYS } from '../core/settings.js';
+import { VERSION } from '../version.js';
 
 const DIFFS = [
   { id: 'mortal', name: 'MORTAL', desc: 'For those who wish to witness Hell. Enemies hit softer and attack less often.' },
@@ -79,7 +80,7 @@ export class Menus {
           <button data-act="controls">CONTROLS</button>
           <button data-act="credits">CREDITS</button>
         </nav>
-        <div class="foot">${done ? 'THE GATE HAS FALLEN · ' : ''}CLICK TO BEGIN · HEADPHONES RECOMMENDED${this.game.gfxDetected ? `<br>GRAPHICS SET TO ${({ potato: 'POTATO', verylow: 'VERY LOW', low: 'LOW', medium: 'MEDIUM', high: 'HIGH', ultra: 'ULTRA' })[this.game.gfxDetected.preset]} FOR THIS DEVICE — CHANGE IN SETTINGS` : ''}</div>
+        <div class="foot">${done ? 'THE GATE HAS FALLEN · ' : ''}CLICK TO BEGIN · HEADPHONES RECOMMENDED · v${VERSION}${this.game.gfxDetected ? `<br>GRAPHICS SET TO ${({ potato: 'POTATO', verylow: 'VERY LOW', low: 'LOW', medium: 'MEDIUM', high: 'HIGH', ultra: 'ULTRA' })[this.game.gfxDetected.preset]} FOR THIS DEVICE — CHANGE IN SETTINGS` : ''}</div>
       </div>`, 'main');
   }
   showDifficulty() {
@@ -206,7 +207,7 @@ export class Menus {
           <button data-act="controls">CONTROLS</button>
           <button data-act="quit">QUIT TO MENU</button>
         </nav>
-        <div class="pause-stats">KILLS ${g.stats.kills} · EXECUTIONS ${g.stats.executions} · SECRETS ${g.level.secrets.size}/${g.level.totalSecrets} · ${fmtTime(g.stats.time)}</div>
+        <div class="pause-stats">v${VERSION} · KILLS ${g.stats.kills} · EXECUTIONS ${g.stats.executions} · SECRETS ${g.level.secrets.size}/${g.level.totalSecrets} · ${fmtTime(g.stats.time)}</div>
       </div>`, 'dim');
   }
   showDeath() {

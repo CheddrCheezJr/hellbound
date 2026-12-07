@@ -1,7 +1,7 @@
 {
   "name": "hellbound",
-  "version": "1.0.0",
-  "description": "",
+  "version": "0.6.1",
+  "description": "HELLBOUND \u2014 a fast first-person action game (Layer I: The Gate)",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"

@@ -29,6 +29,7 @@ import { HUD } from '../ui/hud.js';
 import { Gore } from './gore.js';
 import { Menus } from '../ui/menus.js';
 import { LAYERS } from '../levels/registry.js';
+import { VERSION } from '../version.js';
 
 const WEAPON_INFO = {
   judgement: { name: 'JUDGEMENT', desc: 'Infernal hand cannon. Six heavy slugs that pierce flesh. Headshots devastate. [RMB] Aim.' },
@@ -737,7 +738,7 @@ export class Game {
   installDebug() {
     const g = this;
     window.__HB = {
-      game: g,
+      game: g, version: VERSION,
       state: () => ({ state: g.state, hp: g.player.health, pos: g.player.pos.toArray().map((v) => +v.toFixed(2)), enemies: g.enemies.filter((e) => e.alive).length, boss: g.boss ? { mode: g.boss.mode, hp: Math.round(g.boss.hp), phase: g.boss.phase, atk: g.boss.atk && g.boss.atk.kind } : null, zone: g.level.currentZone && g.level.currentZone.id, weapon: g.weapons.current && g.weapons.current.id, encounters: g.level.encounters.map((e) => e.def.id + ':' + e.state) }),
       teleport: (x, y, z, yaw = 0) => { g.player.pos.set(x, y, z); g.player.vel.set(0, 0, 0); g.player.yaw = yaw; },
       god: (on = true) => { g.godMode = on; },
