@@ -219,6 +219,13 @@ export class Enemy {
     g.scene.remove(this.group);
   }
   remove() { this.alive = false; this.game.scene.remove(this.group); }
+  // pull a stuck enemy back into the arena with the normal spawn effect
+  relocate(x, y, z) {
+    this.position.set(x, y, z); this.vel.set(0, 0, 0); this.group.position.copy(this.position);
+    this.path = null; this.atk = null; this.staggered = false;
+    this.spawnT = 0.9; this.state = 'spawn';
+    this.game.fx.spawnPortal(this.position); this.game.audio.play('spawn', { pos: this.position, volume: 0.8 });
+  }
 
   update(dt) {
     if (!this.alive) return;

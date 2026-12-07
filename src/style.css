@@ -96,6 +96,13 @@ h1, h2, h3, button, .cinzel { font-family: 'Cinzel', 'Times New Roman', serif; }
 .objective { position: absolute; left: 34px; top: 28px; font-style: italic; font-size: 19px; color: rgba(217,207,192,.75); text-shadow: 0 1px 3px #000; }
 .objective::before { content: '— '; color: var(--gold); }
 .objective:empty { display: none; }
+.marks { position: absolute; inset: 0; overflow: hidden; }
+.mk { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.mk b { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; transform: rotate(45deg); border: 2px solid #ff3a1c; box-shadow: 0 0 10px rgba(255,40,10,.8), inset 0 0 6px rgba(255,40,10,.6); animation: pulse .55s infinite alternate; }
+.mk.way b { border-color: var(--gold2); box-shadow: 0 0 12px rgba(230,190,90,.85), inset 0 0 6px rgba(230,190,90,.6); }
+.mk i { display: none; position: absolute; left: -6px; top: -22px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 9px solid #ff3a1c; transform-origin: 6px 22px; }
+.mk.way i { border-bottom-color: var(--gold2); }
+.mk.edge i { display: block; }
 .titles { position: fixed; inset: 0; pointer-events: none; z-index: 12; display: flex; align-items: center; justify-content: center; }
 .area { position: absolute; top: 24%; text-align: center; animation: titlein 1.6s ease-out; transition: opacity 1.4s; }
 .area.out { opacity: 0; }

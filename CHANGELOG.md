@@ -5,6 +5,17 @@ Versions are `X.YY.ZZ`:
 - **0.XX.00** — big / major updates (patch resets to 00)
 - **X.00.00** — new full releases (minor and patch reset to 00)
 
+## 0.06.03 — 2026-12-07 · Hotfix
+- Fix: softlock in the Chapel of Ash. Taking the weapon from the altar spawned most of the fight on top of the chapel
+  roof, out of sight and out of reach, so the wave never ended and the doors stayed sealed.
+- Fix: one Courtyard Thrall spawned on top of a gibbet and two Pit of Chains Acolytes on top of a 22 m tower
+- Enemies now always spawn on the floor the player is fighting on, and are nudged out of walls and props
+- Failsafe: an enemy that cannot find the player for 14 seconds during a fight is pulled back into the arena
+- During a fight the objective line counts the enemies left ("Slay the damned — 3 remain")
+- If a fight stalls, red markers point to the remaining enemies (also when they are behind you)
+- When a fight opens the way forward, the objective says where to go and a gold marker shows the exit
+- Gargoyles stay under ceilings instead of pressing into them
+
 ## 0.06.02 — 2026-12-07 · Hotfix
 - Fix: black screen on the Low and Very Low presets (most Chromebooks). The colour-grading shader reused a function
   name that three.js also defines whenever that pass draws straight to the screen, so it failed to compile.

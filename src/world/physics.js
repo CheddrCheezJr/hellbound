@@ -177,6 +177,25 @@ export class Physics {
     return top;
   }
 
+  // lowest box bottom at (x,z) that is >= minY (Infinity if open sky)
+  ceilingAt(x, z, minY) {
+    let low = Infinity;
+    this.query(x, z, x, z, (b) => {
+      if (b.playerOnly || b.active === false) return;
+      if (b.minX <= x && b.maxX >= x && b.minZ <= z && b.maxZ >= z && b.minY >= minY && b.minY < low) low = b.minY;
+    });
+    return low;
+  }
+  // true if a body of radius r and height h fits standing at (x,y,z)
+  headroom(x, z, y, h = 2.2, r = 0.5) {
+    let ok = true;
+    this.query(x - r, z - r, x + r, z + r, (b) => {
+      if (!ok || b.playerOnly || b.active === false) return;
+      if (b.maxX > x - r && b.minX < x + r && b.maxZ > z - r && b.minZ < z + r && b.minY < y + h && b.maxY > y + 0.05) ok = false;
+    });
+    return ok;
+  }
+
   // Raycast against boxes. dir must be normalized. Returns distance (Infinity if none); fills out.
   raycast(ox, oy, oz, dx, dy, dz, maxDist, out = null, filter = null) {
     const c = this.cell;

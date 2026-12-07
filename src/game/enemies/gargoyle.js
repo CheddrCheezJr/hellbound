@@ -107,8 +107,9 @@ export class Gargoyle extends Enemy {
     // orbit
     this.orbitA += dt * 0.5 * this.strafeDir;
     const tx = p.pos.x + Math.cos(this.orbitA) * this.orbitR, tz = p.pos.z + Math.sin(this.orbitA) * this.orbitR;
-    const gy = Math.max(phys.groundAt(tx, tz, p.pos.y + 20), p.pos.y);
-    const ty = gy + this.alt;
+    // ground near the player's level (not a roof far above), and stay under any ceiling
+    const gy = Math.max(phys.groundAt(tx, tz, p.pos.y + 4), p.pos.y);
+    const ty = Math.min(gy + this.alt, phys.ceilingAt(tx, tz, gy + 0.5) - 1.6);
     const dx = tx - pos.x, dy = ty - pos.y, dz = tz - pos.z, d = Math.hypot(dx, dy, dz) || 1;
     const k = 1 - Math.exp(-2.5 * dt);
     this.vel.x += ((dx / d) * this.speed - this.vel.x) * k; this.vel.y += ((dy / d) * this.speed - this.vel.y) * k; this.vel.z += ((dz / d) * this.speed - this.vel.z) * k;

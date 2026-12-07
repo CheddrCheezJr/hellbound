@@ -70,7 +70,7 @@ export class Level {
     for (const e of this.encounters) if (e.state === 'done' && e.def.seals) for (const s of e.def.seals) if (this.seals[s]) this.seals[s].open(true);
     for (const e of this.encounters) if (e.state === 'done' && e.def.openSeals) for (const s of e.def.openSeals) if (this.seals[s]) this.seals[s].open(true);
     if (this.def.onReset) this.def.onReset(this, state);
-    this.currentZone = null;
+    this.currentZone = null; this.guide = null;
     g.nav.build();
   }
   snapshot() {
@@ -79,7 +79,12 @@ export class Level {
   startEncounter(id) {
     const e = this.encounters.find((q) => q.def.id === id);
     if (!e || e.state !== 'idle') return;
-    e.state = 'active'; e.wave = -1; e.t = 0;
+    e.state = 'active'; e.wave = -1; e.t = 0; e.progT = 0; e.hpSum = 0; e.alive = 0;
+    // spawns are placed relative to the floor the player stands on, so a roof or ledge above the
+    // arena can never catch them
+    const pp = this.game.player.pos, fy = this.game.physics.groundAt(pp.x, pp.z, pp.y + 0.05);
+    e.refY = fy > pp.y - 12 ? fy : pp.y;
+    this.guide = null;
     for (const s of e.def.seals || []) this.seals[s] && this.seals[s].close();
     if (e.def.onStart) e.def.onStart(e);
     this.game.onEncounterStart(e);
@@ -91,6 +96,7 @@ export class Level {
     if (!w) return this.completeEncounter(e);
     e.pending = w.spawns.map((s) => ({ ...s, at: e.t + (s.delay || 0) + (e.wave > 0 ? 0.8 : 0) }));
     e.threshold = w.advanceAt ?? 0;
+    e.progT = e.t;
     if (e.wave > 0) this.game.hud.notify('MORE OF THE DAMNED APPROACH', 'red', true);
   }
   completeEncounter(e) {
@@ -100,6 +106,39 @@ export class Level {
     for (const s of e.def.openSeals || []) this.seals[s] && this.seals[s].open();
     if (e.def.onComplete) e.def.onComplete(e);
     this.game.onEncounterComplete(e);
+    // point the player at the way forward
+    const s0 = (e.def.openSeals || []).map((k) => this.seals[k]).find(Boolean);
+    if (s0) this.guide = { text: e.def.next || 'The way forward is open', pos: s0.center.clone(), zone: this.currentZone, t: 0 };
+  }
+  // a floor point for a spawn: never above the player's level, never inside geometry
+  spawnPoint(s, e) {
+    const ph = this.game.physics;
+    if (s.y != null) return { x: s.x, y: s.y, z: s.z };
+    const cap = s.maxY ?? e.refY + 3, lo = e.refY - 10;
+    const at = (x, z) => { const gy = ph.groundAt(x, z, cap); return gy >= lo && ph.headroom(x, z, gy) ? gy : null; };
+    let gy = at(s.x, s.z);
+    if (gy !== null) return { x: s.x, y: gy, z: s.z };
+    for (let r = 1; r <= 8; r++) for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r;
+      gy = at(x, z); if (gy !== null) return { x, y: gy, z };
+    }
+    gy = ph.groundAt(s.x, s.z, cap);
+    return { x: s.x, y: gy > -1e8 ? gy : e.refY, z: s.z };
+  }
+  // somewhere in the arena the player can see, for an enemy that got stuck out of reach
+  rescuePoint(e) {
+    const ph = this.game.physics, p = this.game.player.pos, cands = [];
+    for (const w of e.def.waves) for (const s of w.spawns) {
+      const q = this.spawnPoint(s, e), d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (d < 6 || d > 40) continue;
+      if (ph.lineOfSight(q.x, q.y + 1.5, q.z, p.x, p.y + 1.5, p.z)) cands.push(q);
+    }
+    if (cands.length) return cands[(Math.random() * cands.length) | 0];
+    for (let r = 7; r <= 13; r += 3) for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2, q = this.spawnPoint({ x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r }, e);
+      if (ph.headroom(q.x, q.z, q.y) && ph.lineOfSight(q.x, q.y + 1.5, q.z, p.x, p.y + 1.5, p.z)) return q;
+    }
+    return null;
   }
   update(dt) {
     const g = this.game, p = g.player.pos;
@@ -120,13 +159,32 @@ export class Level {
         const s = e.pending[i];
         if (e.t >= s.at) {
           e.pending.splice(i, 1);
-          const y = s.y ?? g.physics.groundAt(s.x, s.z, (s.maxY ?? 50));
-          const en = g.spawnEnemy(s.type, s.x, y, s.z, { spawn: true, aware: true, encounter: e, facing: s.facing });
+          const q = this.spawnPoint(s, e);
+          const en = g.spawnEnemy(s.type, q.x, q.y, q.z, { spawn: true, aware: true, encounter: e, facing: s.facing });
+          en.unseenT = 0;
           e.spawned.push(en);
         }
       }
-      const alive = e.spawned.filter((en) => en.alive).length;
+      let alive = 0, hp = 0;
+      for (const en of e.spawned) {
+        if (!en.alive) continue;
+        alive++; hp += en.hp;
+        // failsafe: an enemy that has not seen the player for a long stretch is stuck somewhere
+        // unreachable (behind geometry, on a ledge); bring it back into the fight
+        en.unseenT = en.canSee || en.state === 'spawn' ? 0 : (en.unseenT || 0) + dt;
+        if (en.unseenT > 14) {
+          en.unseenT = 0;
+          const q = this.rescuePoint(e);
+          if (q) en.relocate(q.x, q.y + (en.flying ? 3 : 0), q.z);
+        }
+      }
+      if (alive < e.alive || hp < e.hpSum - 0.5) e.progT = e.t;
+      e.alive = alive; e.hpSum = hp;
       if (e.pending.length === 0 && alive <= e.threshold) this.nextWave(e);
+    }
+    if (this.guide) {
+      const gd = this.guide; gd.t += dt;
+      if (Math.hypot(gd.pos.x - p.x, gd.pos.z - p.z) < 4 || (this.currentZone !== gd.zone && gd.t > 1) || gd.t > 90) this.guide = null;
     }
     for (const p2 of this.pickups) p2.update(dt);
     for (const s of Object.values(this.seals)) s.update(dt);

@@ -1,5 +1,6 @@
 // In-game HUD (DOM overlay): vitals, weapon/ammo, wrath meter, boss bar, crosshair, hitmarkers,
 // damage direction, notifications, prompts, area titles, pickup cards, lore panel, cinematic bars.
+import * as THREE from 'three';
 import { RELICS } from '../game/pickups.js';
 import { WEAPON_ORDER } from '../game/weapons.js';
 
@@ -24,6 +25,7 @@ export class HUD {
     this.notes = el('div', 'notes', h);
     this.prompt = el('div', 'prompt hidden', h);
     this.objective = el('div', 'objective', h);
+    this.marks = el('div', 'marks', h); this.markEls = []; this._mv = new THREE.Vector3();
     // vitals
     const v = el('div', 'vitals', h);
     this.hpNum = el('div', 'hp-num', v, '100');
@@ -263,13 +265,51 @@ export class HUD {
       if (this._c.bph !== b.phase) { this._c.bph = b.phase; this.boss.dataset.phase = b.phase; }
     } else this._tog('boss', this.boss, 'hidden', true);
     // objective
-    const z = g.level.currentZone;
-    const obj = { causeway: 'Cross the causeway', vigil: 'Break the siege of the fortress', chapel: 'Claim what lies on the altar', crypt: 'A forgotten crypt', ossuary: 'A hidden ossuary', burning: 'Descend the Burning Way', pit: 'Survive the Pit of Chains', threshold: 'Face what waits beyond', arena: g.boss && g.boss.alive ? 'Slay the Gatekeeper' : 'The Gate stands open' }[z && z.id] || '';
+    const z = g.level.currentZone, L = g.level, enc = L.activeEncounter();
+    const zoneObj = { causeway: 'Cross the causeway', vigil: 'Break the siege of the fortress', chapel: 'Claim what lies on the altar', crypt: 'A forgotten crypt', ossuary: 'A hidden ossuary', burning: 'Descend the Burning Way', pit: 'Survive the Pit of Chains', threshold: 'Face what waits beyond', arena: g.boss && g.boss.alive ? 'Slay the Gatekeeper' : 'The Gate stands open' }[z && z.id] || '';
+    let obj = zoneObj;
+    if (enc) { const n = (enc.alive || 0) + enc.pending.length; obj = n > 0 ? `Slay the damned — ${n} ${n === 1 ? 'remains' : 'remain'}` : 'Slay the damned'; }
+    else if (L.guide) obj = L.guide.text;
     if (this.objective.textContent !== obj) this.objective.textContent = obj;
+    this.updateMarkers(enc, L);
     // damage vignette fallback (the post shader normally draws this)
     const post = g.post, vig = post && !post.enabled ? Math.min(1, post.u.uDamage.value * 0.9 + post.u.uLow.value * 0.45) : 0;
     if (Math.abs(vig - (this._vig || 0)) > 0.01) { this._vig = vig; this.dmgVig.style.opacity = vig.toFixed(2); }
     // card timer
     if (this.cardT > 0) { this.cardT -= dt; if (this.cardT <= 0.6 && !this.cardEl.classList.contains('out')) this.cardEl.classList.add('out'); if (this.cardT <= 0) this.hideCard(); }
+  }
+  // screen markers: remaining enemies when a fight stalls, and the way out once it opens
+  updateMarkers(enc, L) {
+    const list = this._mk || (this._mk = []); list.length = 0;
+    if (enc && enc.pending.length === 0 && enc.alive > 0) {
+      const idle = enc.t - (enc.progT || 0);
+      if (idle > 8 || (enc.alive <= 2 && idle > 4)) for (const en of enc.spawned) if (en.alive && en.state !== 'spawn') list.push(en.position.x, en.position.y + en.height * 0.6, en.position.z, 0);
+    } else if (!enc && L.guide && L.guide.t > 1.5) list.push(L.guide.pos.x, L.guide.pos.y, L.guide.pos.z, 1);
+    const n = list.length / 4, cam = this.game.camera, v = this._mv, W = innerWidth, H = innerHeight;
+    while (this.markEls.length < n) { const m = el('div', 'mk', this.marks, '<b></b><i></i>'); m._i = m.lastChild; this.markEls.push(m); }
+    for (let k = 0; k < this.markEls.length; k++) {
+      const m = this.markEls[k];
+      if (k >= n) { if (m._on) { m._on = false; m.style.display = 'none'; } continue; }
+      if (!m._on) { m._on = true; m.style.display = ''; }
+      v.set(list[k * 4], list[k * 4 + 1], list[k * 4 + 2]).applyMatrix4(cam.matrixWorldInverse);
+      const mx = 0.9, my = 0.84;
+      let x, y, edge, ang;
+      if (v.z < -0.1) {
+        // in front: project; clamp to the screen edge if outside it
+        v.applyMatrix4(cam.projectionMatrix); x = v.x; y = v.y;
+        edge = Math.abs(x) > mx || Math.abs(y) > my;
+        if (edge) { const s = Math.max(Math.abs(x) / mx, Math.abs(y) / my); x /= s; y /= s; }
+        ang = Math.atan2(x, y);
+      } else {
+        // behind: radar placement on a ring (left/right on the sides, straight behind at the bottom)
+        ang = Math.atan2(v.x, -v.z); edge = true;
+        x = Math.sin(ang) * 0.86; y = Math.cos(ang) * 0.58;
+      }
+      const px = (x * 0.5 + 0.5) * W, py = (-y * 0.5 + 0.5) * H;
+      m.style.transform = `translate(${px.toFixed(0)}px,${py.toFixed(0)}px)`;
+      const cls = `mk ${list[k * 4 + 3] ? 'way' : 'foe'}${edge ? ' edge' : ''}`;
+      if (m.className !== cls) m.className = cls;
+      if (edge) m._i.style.transform = `rotate(${ang.toFixed(2)}rad)`;
+    }
   }
 }

@@ -75,7 +75,7 @@ export const GATE = {
     L.pickup('shells', 3.5, 0, -28); L.pickup('health', -3.5, 0, -44); L.pickup('health', -9, 0, -32);
 
     // encounter 1 — first blood on the causeway
-    L.encounter({ id: 'causeway', openSeals: ['gate1'], waves: [
+    L.encounter({ id: 'causeway', openSeals: ['gate1'], next: 'Enter the fortress gate', waves: [
       { spawns: [{ type: 'thrall', x: -3, z: -50 }, { type: 'thrall', x: 3, z: -52, delay: 0.3 }, { type: 'thrall', x: 0, z: -58, delay: 0.6 }], advanceAt: 1 },
       { spawns: [{ type: 'thrall', x: -3, z: -62 }, { type: 'acolyte', x: 0, z: -66, delay: 0.5 }, { type: 'thrall', x: 4, z: -60, delay: 1 }] },
     ], onComplete: () => g.hud.notify('THE PORTCULLIS RISES', 'gold') });
@@ -126,9 +126,9 @@ export const GATE = {
     L.pickup('shells', -20, 0, -100); L.pickup('health', 16, 0, -110); L.pickup('shells', -18, 0, -127); L.pickup('health', 4, 0, -136);
     L.seal('gatehouse', -4, 0, -76.6, 4, 9, -76.2);
     L.seal('courtN', -4, 0, -140.2, 4, 8, -139.8, true);
-    L.encounter({ id: 'courtyard', seals: ['gatehouse'], openSeals: ['courtN'], waves: [
+    L.encounter({ id: 'courtyard', seals: ['gatehouse'], openSeals: ['courtN'], next: 'Take the north gate', waves: [
       { spawns: [{ type: 'thrall', x: -10, z: -100 }, { type: 'thrall', x: 10, z: -96, delay: 0.3 }, { type: 'thrall', x: -4, z: -122, delay: 0.6 }, { type: 'thrall', x: 6, z: -121, delay: 0.9 }, { type: 'acolyte', x: 0, z: -132, delay: 1.2 }], advanceAt: 1 },
-      { spawns: [{ type: 'acolyte', x: -20, z: -110 }, { type: 'acolyte', x: 22, z: -124, delay: 0.4 }, { type: 'thrall', x: 0, z: -98, delay: 0.8 }, { type: 'thrall', x: -14, z: -128, delay: 1.1 }, { type: 'thrall', x: 14, z: -92, delay: 1.4 }], advanceAt: 1 },
+      { spawns: [{ type: 'acolyte', x: -20, z: -110 }, { type: 'acolyte', x: 22, z: -124, delay: 0.4 }, { type: 'thrall', x: 0, z: -98, delay: 0.8 }, { type: 'thrall', x: -14, z: -128, delay: 1.1 }, { type: 'thrall', x: 17, z: -90, delay: 1.4 }], advanceAt: 1 },
       { spawns: [{ type: 'gargoyle', x: -10, y: 7, z: -112 }, { type: 'gargoyle', x: 12, y: 7, z: -112, delay: 0.5 }, { type: 'thrall', x: 0, z: -130, delay: 1 }, { type: 'thrall', x: -6, z: -92, delay: 1.3 }] },
     ], onComplete: () => g.hud.notify('THE NORTHERN SEAL BREAKS', 'gold') });
     L.trigger([-32, -5, -92, 27, 10, -84], () => L.startEncounter('courtyard'), { id: 'enc_courtyard' });
@@ -197,7 +197,7 @@ export const GATE = {
     L.pickup('shells', -17.7, 4.5, -170); L.pickup('health', 17.7, 4.5, -170); L.pickup('shells', 9, 0, -200); L.pickup('health', -9, 0, -200);
     L.seal('chapelS', -4, 0, -154.4, 4, 8, -154);
     L.seal('chapelN', -3, 0, -206.2, 3, 7, -205.8, true);
-    L.encounter({ id: 'chapel', seals: ['chapelS'], openSeals: ['chapelN'], waves: [
+    L.encounter({ id: 'chapel', seals: ['chapelS'], openSeals: ['chapelN'], next: 'Leave by the door behind the altar', waves: [
       { spawns: [{ type: 'thrall', x: -6, z: -168 }, { type: 'thrall', x: 6, z: -168, delay: 0.2 }, { type: 'thrall', x: -6, z: -178, delay: 0.4 }, { type: 'thrall', x: 6, z: -178, delay: 0.6 }, { type: 'acolyte', x: -17.7, y: 4.5, z: -176, delay: 0.8 }, { type: 'acolyte', x: 17.7, y: 4.5, z: -182, delay: 1.0 }], advanceAt: 1 },
       { spawns: [{ type: 'brute', x: 0, z: -164 }, { type: 'thrall', x: -12, z: -198, delay: 0.6 }, { type: 'thrall', x: 12, z: -198, delay: 0.9 }], advanceAt: 0 },
       { spawns: [{ type: 'gargoyle', x: -6, y: 9, z: -176 }, { type: 'gargoyle', x: 6, y: 9, z: -184, delay: 0.4 }, { type: 'acolyte', x: -17.7, y: 4.5, z: -190, delay: 0.8 }, { type: 'acolyte', x: 17.7, y: 4.5, z: -166, delay: 1.1 }, { type: 'thrall', x: 0, z: -175, delay: 1.4 }] },
@@ -262,10 +262,10 @@ export const GATE = {
     L.pickup('healthBig', 0, PY + 1.2, -328.5, { respawn: 45 });
     L.seal('pitS', -4, PY, -306.4, 4, PY + 9, -306);
     L.seal('pitN', -4, PY, -360.2, 4, PY + 9, -359.8, true);
-    L.encounter({ id: 'pit', seals: ['pitS'], openSeals: ['pitN'], waves: [
+    L.encounter({ id: 'pit', seals: ['pitS'], openSeals: ['pitN'], next: 'Go through the north gate', waves: [
       { spawns: [{ type: 'thrall', x: -12, z: -326 }, { type: 'thrall', x: 12, z: -326, delay: 0.2 }, { type: 'thrall', x: -12, z: -340, delay: 0.4 }, { type: 'thrall', x: 12, z: -340, delay: 0.6 }, { type: 'thrall', x: 0, z: -350, delay: 0.8 }, { type: 'acolyte', x: -20, z: -352, delay: 1 }, { type: 'acolyte', x: 20, z: -352, delay: 1.2 }], advanceAt: 2 },
       { spawns: [{ type: 'brute', x: 0, z: -352 }, { type: 'gargoyle', x: -12, y: PY + 8, z: -333, delay: 0.5 }, { type: 'gargoyle', x: 12, y: PY + 8, z: -333, delay: 0.8 }, { type: 'thrall', x: -20, z: -320, delay: 1.1 }, { type: 'thrall', x: 20, z: -320, delay: 1.4 }], advanceAt: 1 },
-      { spawns: [{ type: 'brute', x: -16, z: -344 }, { type: 'acolyte', x: -22, z: -312, delay: 0.4 }, { type: 'acolyte', x: 22, z: -312, delay: 0.6 }, { type: 'acolyte', x: 0, z: -355, delay: 0.8 }, { type: 'thrall', x: 8, z: -320, delay: 1.0 }, { type: 'thrall', x: -8, z: -320, delay: 1.2 }, { type: 'thrall', x: 16, z: -346, delay: 1.4 }], advanceAt: 1 },
+      { spawns: [{ type: 'brute', x: -16, z: -344 }, { type: 'acolyte', x: -19, z: -315, delay: 0.4 }, { type: 'acolyte', x: 19, z: -315, delay: 0.6 }, { type: 'acolyte', x: 0, z: -355, delay: 0.8 }, { type: 'thrall', x: 8, z: -320, delay: 1.0 }, { type: 'thrall', x: -8, z: -320, delay: 1.2 }, { type: 'thrall', x: 16, z: -346, delay: 1.4 }], advanceAt: 1 },
       { spawns: [{ type: 'brute', x: -14, z: -352 }, { type: 'brute', x: 14, z: -352, delay: 0.8 }, { type: 'gargoyle', x: -10, y: PY + 9, z: -320, delay: 1.2 }, { type: 'gargoyle', x: 10, y: PY + 9, z: -320, delay: 1.5 }] },
     ], onComplete: () => { g.hud.notify('THE PIT FALLS SILENT', 'gold'); } });
     L.trigger([-28, PY - 2, -316, 28, PY + 8, -310], () => L.startEncounter('pit'), { id: 'enc_pit' });
