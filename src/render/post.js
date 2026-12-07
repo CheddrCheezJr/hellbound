@@ -26,12 +26,12 @@ const GradeShader = {
     uniform vec2 uImpactCenter, uTexel, uWaveCenter;
     uniform sampler2D tDist; uniform float uImpactDist, uAberrBase, uExposure;
     // tone mapping + sRGB output folded in here (saves a full-screen pass)
-    vec3 RRTAndODTFit(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
-    vec3 acesFilmic(vec3 c){
+    vec3 hbRrtOdtFit(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
+    vec3 hbAcesFilmic(vec3 c){
       const mat3 IN = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
       const mat3 OUT = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
-      c *= uExposure / 0.6; c = IN * c; c = RRTAndODTFit(c); c = OUT * c; return clamp(c, 0.0, 1.0); }
-    vec3 toSRGB(vec3 c){ return mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
+      c *= uExposure / 0.6; c = IN * c; c = hbRrtOdtFit(c); c = OUT * c; return clamp(c, 0.0, 1.0); }
+    vec3 hbToSRGB(vec3 c){ return mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
     float ldist(vec2 uv){ return log(max(texture2D(tDist, uv).r, 0.05)); }
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
@@ -53,7 +53,7 @@ const GradeShader = {
       col.r = texture2D(tDiffuse, uv + c * ab).r;
       col.g = texture2D(tDiffuse, uv).g;
       col.b = texture2D(tDiffuse, uv - c * ab).b;
-      col = toSRGB(acesFilmic(col));
+      col = hbToSRGB(hbAcesFilmic(col));
       float l = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(col, vec3(l) * vec3(1.15, 0.75, 0.7), uLow * 0.55);
       // subtle grade: crush blacks, warm mids
@@ -132,6 +132,7 @@ export class Post {
     this.fxaa = new ShaderPass(FXAAShader); this.fxaa.enabled = false;
     this.composer.addPass(this.fxaa);
     this.enabled = true;
+    this.grade.material.toneMapped = false; this.fxaa.material.toneMapped = false;
     this.u = this.grade.uniforms;
     this.u.tDist.value = this.distRT.texture;
   }

@@ -109,6 +109,17 @@ export class Game {
     this.loadLayer('gate');
     onProgress(0.95); await tick();
     this.post = new Post(r, scene, this.camera, this.vmScene, this.vmCamera);
+    r.debug.onShaderError = (gl, program, vs, fs) => {
+      const log = (gl.getShaderInfoLog(fs) || '') + (gl.getShaderInfoLog(vs) || '') + (gl.getProgramInfoLog(program) || '');
+      console.error('HELLBOUND shader error:', log);
+      if (!this.shaderFailed) {
+        this.shaderFailed = true;
+        setTimeout(() => {
+          if (this.post.enabled) { this.settings.set('post', false); this.settings.set('graphicsPreset', 'custom'); }
+          window.__hbError && window.__hbError('A graphics effect failed on this device, so post-processing was switched off. The game will keep running.');
+        }, 0);
+      }
+    };
     if (this.settings.get('gfxAuto') !== 2) { const d = this.detectGfx(); this.settings.applyPreset(d.preset); this.settings.set('gfxAuto', 2); this.gfxDetected = d; }
     this.applySettings();
     this.settings.onChange(() => this.applySettings());
@@ -549,7 +560,7 @@ export class Game {
     this.hud.fpsTick(rawDt);
     const cpu0 = performance.now();
     const steps = this.warp || 1;
-    try { for (let i = 0; i < steps; i++) { this.update(realDt); if (i < steps - 1) this.input.endFrame(); } } catch (err) { console.error(err); }
+    try { for (let i = 0; i < steps; i++) { this.update(realDt); if (i < steps - 1) this.input.endFrame(); } } catch (err) { console.error(err); if (!this._errShown) { this._errShown = true; window.__hbError && window.__hbError('Game error: ' + (err && err.message)); } }
     this.render(realDt);
     this.input.endFrame();
     const pf = this._perf;

@@ -5,6 +5,12 @@ Versions are `X.YY.ZZ`:
 - **0.XX.00** — big / major updates (patch resets to 00)
 - **X.00.00** — new full releases (minor and patch reset to 00)
 
+## 0.06.02 — 2026-12-07 · Hotfix
+- Fix: black screen on the Low and Very Low presets (most Chromebooks). The colour-grading shader reused a function
+  name that three.js also defines whenever that pass draws straight to the screen, so it failed to compile.
+- If a graphics shader ever fails on a device, post-processing now switches off automatically instead of going black
+- Unexpected errors show a small on-screen message instead of failing silently
+
 ## 0.06.01 — 2026-12-07
 - Version numbering: the version is shown on the main menu and pause screen
 - Added this changelog
